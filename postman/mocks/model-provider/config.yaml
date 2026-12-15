@@ -1,0 +1,14 @@
+version: 1
+id: d31f9ca5-8817-484e-bb37-508dfc04eaa8
+name: model-provider
+slug: model-provider
+protocol: http
+port: 4500
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
+generatedFrom:
+  type: spec
+  mode: static
+  path: ../../../docs/model-provider.openapi.json

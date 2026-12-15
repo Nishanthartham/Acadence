@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Acadence for UMN Canvas",
+  "version": "0.2.0",
+  "description": "Ask course-grounded questions alongside UMN Canvas using your Acadence backend.",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://canvas.umn.edu/*",
+    "https://umn.instructure.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Acadence",
+    "default_popup": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://canvas.umn.edu/*",
+        "https://umn.instructure.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "panel.html"
+      ],
+      "matches": [
+        "https://canvas.umn.edu/*",
+        "https://umn.instructure.com/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  }
+}

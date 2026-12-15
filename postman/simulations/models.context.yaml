@@ -1,0 +1,23 @@
+purpose:
+  stands_in_for: OpenAI-compatible embedding and chat HTTP endpoints
+  unblocks: Verification of Acadence request serialization, response handling and upstream error mapping
+assumptions:
+  - id: response-shapes
+    status: supported
+    claim: Acadence accepts indexed embedding arrays and chat choices with a message content field.
+    reason: The caller completed these paths against a local fixture derived from the provider response schema.
+    verification: On 2026-11-23, real HTTP calls through Postman simulation returned a three-dimensional vector and a cited answer; the request log recorded both calls. This does not establish live account access or answer quality.
+    source: docs/model-provider.openapi.json; rag-service/tests/test_provider_http.py; https://developers.openai.com/api/reference/resources/embeddings/methods/create
+    updated_at: '2026-11-23'
+  - id: live-provider-access
+    status: unknown
+    claim: The configured production account can access the selected embedding and generation models.
+    reason: No model-provider credential was supplied. Postman owner mock search was unavailable because local credential-store access failed; the fixture was generated locally from a minimal contract.
+    verification: No live provider request was made.
+    source: rag-service/app/models.py
+    updated_at: '2026-11-23'
+fingerprints:
+  - id: initial-local-check
+    date: '2026-11-23'
+    commit: null
+    cli: '1.82.0'

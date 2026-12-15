@@ -1,0 +1,50 @@
+services:
+  database:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: acadence_db
+      POSTGRES_USER: acadence_app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U acadence_app -d acadence_db']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./acadence-backend
+    ports: ['127.0.0.1:8080:8080']
+    environment:
+      DB_URL: jdbc:postgresql://database:5432/acadence_db
+      DB_USERNAME: acadence_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_PRIVATE_KEY_PATH: /keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /keys/public.pem
+      RAG_URL: http://rag:8000
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    volumes:
+      - ./secrets/private.pem:/keys/private.pem:ro
+      - ./secrets/public.pem:/keys/public.pem:ro
+    depends_on:
+      database: {condition: service_healthy}
+  rag:
+    build: ./rag-service
+    environment:
+      DATABASE_URL: postgresql://acadence_app:${DB_PASSWORD}@database:5432/acadence_db
+      JWT_PUBLIC_KEY_PATH: /keys/public.pem
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-local}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.openai.com/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      GENERATION_MODEL: ${GENERATION_MODEL:-gpt-4.1-mini}
+      CANVAS_BASE_URL: ${CANVAS_BASE_URL:-}
+      CANVAS_DOWNLOAD_HOSTS: ${CANVAS_DOWNLOAD_HOSTS:-}
+      PYTHONUNBUFFERED: "1"
+    volumes: ['./secrets/public.pem:/keys/public.pem:ro']
+    depends_on:
+      database: {condition: service_healthy}
+volumes:
+  postgres-data:

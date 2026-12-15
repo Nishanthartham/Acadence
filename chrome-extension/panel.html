@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acadence</title><link rel="stylesheet" href="panel.css"><script type="module" src="panel.js"></script></head>
+<body>
+<header><div><strong>◈ acadence</strong><span>Your course companion</span></div><button id="close" class="quiet" aria-label="Close chat">✕</button></header>
+<main>
+<div id="context" class="context">Finding your Canvas course…</div>
+<div id="notice" role="status" aria-live="polite"></div>
+<details id="settings"><summary>Acadence server</summary><form id="server-form"><label>Backend URL<input id="server" type="url" required placeholder="http://localhost:8080"></label><p class="hint">Choose the server you trust with your questions and Canvas token.</p><button type="submit">Save server</button></form><a id="workspace" target="_blank" rel="noopener noreferrer">Open Acadence workspace</a></details>
+<section id="signed-out"><h1>A little clarity,<br>right where you study.</h1><p>Sign in with your Acadence account. Your Canvas login is separate.</p><form id="login"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form><p class="hint">New here? Create an account in the Acadence workspace.</p></section>
+<section id="signed-in" hidden>
+<div class="account"><span id="account"></span><button id="logout" class="quiet">Sign out</button></div>
+<button id="sync" class="primary">Sync materials</button><p id="sync-status" role="status" aria-live="polite"></p><details id="sync-details" hidden><summary>Sync report</summary><div id="sync-report"></div></details>
+<dialog id="sync-dialog"><form id="sync-form"><h2>Sync your Canvas courses</h2><label>Personal access token<input id="canvas-token" type="password" autocomplete="off" maxlength="4096" required></label><p class="hint">Used for this sync only. Your token is not stored in the database.</p><button class="primary">Start sync</button><button id="sync-close" type="button">Cancel</button></form></dialog>
+<label>Your synced course<select id="offering"><option value="">Sync materials to discover courses</option></select></label>
+<p class="hint">Courses come from Canvas. Answers use your saved materials, assignments and feedback.</p><button id="reload" class="quiet">Refresh courses</button>
+<div id="messages" role="log" aria-live="polite"><p class="empty">Ask about a lecture, an assignment deadline, or a concept you want to understand.</p></div>
+<form id="ask"><label for="question">Your question</label><textarea id="question" rows="3" maxlength="4000" placeholder="What should I review for this course?" required></textarea><div class="actions"><button id="cancel" type="button" hidden>Cancel</button><button class="primary" id="send">Ask Acadence</button></div></form>
+<p class="hint">Check the cited evidence. Local mode returns excerpts; model mode generates an answer.</p>
+</section>
+</main></body></html>

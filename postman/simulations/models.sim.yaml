@@ -1,0 +1,6 @@
+simulation: acadence-models
+routing: path
+mocks:
+  - name: model-provider
+    routeKey: model
+    path: postman/mocks/model-provider

@@ -91,13 +91,16 @@ function message(text, type, label) {
   $('messages').scrollTop = $('messages').scrollHeight; return item;
 }
 function answer(result, ctx) {
-  const item = message(result.answer, 'answer', `Acadence · ${result.mode==='no_evidence'?'No matching evidence':result.mode==='local'?'Evidence preview':'Answer from synced materials'}`);
+  const item = message(result.answer, 'answer', `Acadence · ${result.mode==='no_evidence'?'No matching evidence':result.mode==='postgres'?'Synced Canvas records':result.mode==='local'?'Evidence preview':'Answer from synced materials'}`);
   for (const [index, source] of (result.sources || []).entries()) {
     const detail = document.createElement('details'), title = document.createElement('summary'), text = document.createElement('p');
-    title.textContent = `[${index + 1}] ${source.title} · page/slide ${source.page}`; text.textContent = source.content;
+    if (source.canvas_course_id && String(source.canvas_course_id) !== String(ctx.courseId)) continue;
+    const location = source.page && ['slide','page'].includes(source.location) ? ` · ${source.location} ${source.page}` : '';
+    title.textContent = `[${index + 1}] ${source.title}${location}`;
+    text.textContent = source.content;
     detail.append(title, text);
     const url = safeSourceUrl(source.source_url, ctx.origin);
-    if (url) { const link = document.createElement('a'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open source in Canvas'; detail.append(link); }
+    if (url && new URL(url).pathname.startsWith(`/courses/${ctx.courseId}/`)) { const link = document.createElement('a'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open source in Canvas'; detail.append(link); }
     item.append(detail);
   }
 }
@@ -134,8 +137,20 @@ $('sync-close').onclick=()=>{$('canvas-token').value='';$('sync-dialog').close()
 $('sync-dialog').addEventListener('cancel',()=>{$('canvas-token').value='';});
 function syncReport(job){
  const r=job.result;let text=job.error||job.progress;
- if(r)text=`${job.status==='completed'?'Sync completed':'Sync completed with issues'}: ${r.courses} courses, ${r.assignments} assignments, ${r.updated} materials updated, ${r.unchanged} unchanged, ${r.errors.length} issues, ${r.skipped.length} skipped.`;
- $('sync-status').textContent=text;$('sync-report').replaceChildren();$('sync-details').hidden=!(r&&(r.errors.length||r.skipped.length));
+ if(r && !['queued','running','failed'].includes(job.status))text=`${job.status==='completed'?'Sync completed':'Sync completed with issues'}: ${r.courses} courses, ${r.assignments} assignments, ${r.updated} materials updated, ${r.unchanged} unchanged, ${r.errors.length} issues, ${r.skipped.length} skipped.`;
+ $('sync-status').textContent=text;$('sync-report').replaceChildren();$('sync-details').hidden=!(r&&(r.errors.length||r.skipped.length||r.audit?.length));
+ for (const a of r?.audit || []) {
+   const line = document.createElement('p');
+   line.textContent = `Course ${a.course_id} · ${a.discovered} discovered · ${a.downloaded} downloaded · ${a.parsed} parsed · ${a.chunks} new chunks · ${a.embeddings} stored embeddings`;
+   if (a.files) {
+     const f = a.files;
+     line.textContent += ` · Files: ${f.downloaded}/${f.attempted} downloaded, ${f.indexed} indexed, ${f.reused} reused, ${f.failed} failed`;
+   }
+   if (a.fallback_resources) {
+     line.textContent += ` · ${a.fallback_resources} resources saved with local embeddings after provider errors`;
+   }
+   $('sync-report').append(line);
+ }
  if(r)for(const issue of [...r.errors,...r.skipped]){const p=document.createElement('p');p.textContent=`Course ${issue.course_id}: ${issue.category||issue.resource||''} — ${issue.detail||issue.reason}`;$('sync-report').append(p);}
 }
 async function watchSync(id){
@@ -158,7 +173,7 @@ $('ask').onsubmit = event => {
     message(question, 'user', 'You'); notice('Looking through your course evidence…');
     const result = await api(`/assistant/${snapshot.offering}/query`, { method: 'POST', body: { question }, signal });
     if (snapshot.epoch !== epoch) return;
-    $('question').value = ''; answer(result, snapshot.context); notice('Answer ready. Expand the citations to check its sources.');
+    $('question').value = ''; answer(result, snapshot.context); notice(result.sources?.length ? 'Expand each source to inspect the passage.' : result.mode==='postgres' ? (result.last_synced_at ? 'From your last Canvas snapshot.' : 'No complete course sync recorded. Records may be incomplete.') : 'Check sync status for missing materials.');
   });
 };
 $('cancel').onclick = () => operation?.abort();

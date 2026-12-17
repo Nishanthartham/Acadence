@@ -56,6 +56,7 @@ def canvas_https(tmp_path,monkeypatch):
                 body=[] if state['deleted'] else [{'id':1,'name':'Homework normalization','description':'Explain normalization and functional dependencies.','due_at':'2026-12-15T23:00:00Z','points_possible':10,'updated_at':'assignment-v1'}]
             elif path.endswith('/submissions/self'):
                 body={'score':state['score'],'grade':str(state['score']),'workflow_state':'graded','body':'My normalization answer','submission_comments':[{'id':1,'author_name':'Instructor','comment':state['comment']}]}
+            elif path.endswith('/discussion_topics'):body=[]
             elif path.endswith('/modules'):body=[{'id':1,'name':'Database textbook chapter'}]
             elif path.endswith('/modules/1/items'):body=[{'type':'ExternalUrl','title':'Read the textbook','external_url':'https://books.example/text'}]
             elif path.endswith('/pages'):
@@ -98,6 +99,8 @@ def test_full_sync_repeat_changes_offline_query_and_isolation(monkeypatch,canvas
         first=workspace.sync_all(1,'fixture-only')
         assert first['courses']==2 and first['assignments']==2 and first['updated']==9,first
         assert first['errors']==[],first
+        assert sum(x['discovered'] for x in first['audit'])==9
+        assert sum(x['embeddings'] for x in first['audit'])==9
         with db.connection() as conn:
             before=conn.execute('SELECT resource_id,content_hash,updated_at FROM course_resources ORDER BY resource_id').fetchall()
             assignments_before=conn.execute('SELECT updated_at FROM canvas_assignments ORDER BY offering_id').fetchall()
@@ -112,7 +115,8 @@ def test_full_sync_repeat_changes_offline_query_and_isolation(monkeypatch,canvas
             assert conn.execute('SELECT count(*) AS n FROM courses').fetchone()['n']==2
         canvas_https.update(score=9,comment='Improved normalization explanation.')
         changed=workspace.sync_all(1,'fixture-only')
-        assert changed['updated']==2 and changed['unchanged']==7,changed
+        # Grades and feedback change SQL records without re-embedding private data.
+        assert changed['updated']==0 and changed['unchanged']==9,changed
         records=workspace.cached_records(1,offering)
         assert records['assignments'][0]['submission']['score']==9
         assert records['assignments'][0]['comments'][0]['comment'].startswith('Improved')
@@ -123,6 +127,28 @@ def test_full_sync_repeat_changes_offline_query_and_isolation(monkeypatch,canvas
         assert response.json()['sources'] and response.json()['evidence_status']=='available'
         grade=client.post(f'/rag/{offering}/query',json={'question':'What is my grade on homework?'})
         assert 'Improved normalization' in grade.json()['answer']
+        with monkeypatch.context() as sql:
+            def forbidden(*args,**kwargs):
+                raise AssertionError('SQL-only query invoked the model or document retrieval')
+            sql.setattr(main,'retrieve',forbidden)
+            sql.setattr(main,'generate',forbidden)
+            totals=client.post(f'/rag/{offering}/query',json={'question':'What is my grade?'})
+            assert totals.json()['mode']=='postgres' and '90%' in totals.json()['answer']
+            assert totals.json()['sources']==[]
+        with monkeypatch.context() as generated:
+            generated.setattr(main,'settings',replace(main.settings,provider='openai'))
+            generated.setattr(models,'settings',replace(models.settings,provider='openai',api_key='fixture'))
+            def respond(instructions,payload):
+                assert 'passages' in payload
+                assert '9/10' in ' '.join(payload['facts'])
+                item=next(p for p in payload['passages'] if 'update anomalies' in p['text'])
+                return f"Normalization decomposes relations to remove update anomalies [{item['citation']}]."
+            generated.setattr(models,'chat',respond)
+            mixed=client.post(f'/rag/{offering}/query',json={'question':'Explain my lowest-scoring homework concepts'}).json()
+            assert mixed['route']=='mixed' and len(mixed['sources'])==1 and '[1]' in mixed['answer']
+            assert mixed['sources'][0]['canvas_resource_id']=='5'
+            assert mixed['sources'][0]['canvas_course_id']==10
+            assert mixed['sources'][0]['source_url']== 'https://localhost/courses/10/files/5'
         assert len(canvas_https['requests'])==count # Queries use the DB; no Canvas token or traffic.
         # A provider switch must not make the stored text disappear. All vectors
         # here remain local:384 while the active provider expects Gemini:1536.

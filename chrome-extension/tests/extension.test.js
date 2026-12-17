@@ -134,3 +134,38 @@ test('sign-in prevents navigation and panel startup elements are present',async(
  assert.equal(get('signed-out').hidden,true);
  assert.equal(get('signed-in').hidden,false);
 });
+
+test('expanded evidence preserves slide, excerpt and course, rejects wrong-course links', async()=>{
+  const vm=await import('node:vm');
+  const panel=await readFile(new URL('../panel.js',import.meta.url),'utf8');
+  const node=tag=>({tag,children:[],append(...children){this.children.push(...children);}});
+  const article=node('article');
+  const sandbox=vm.createContext({document:{createElement:node},message:()=>article,safeSourceUrl,URL});
+  vm.runInContext(panel.slice(panel.indexOf('function answer('),panel.indexOf("$('login').onsubmit")),sandbox);
+  const source={title:'Indexing.pptx',location:'slide',page:12,content:'A leaf splits.',canvas_course_id:10,
+    source_url:'https://canvas.umn.edu/courses/10/files/4'};
+  sandbox.answer({answer:'A leaf splits [1]',sources:[source,{...source,canvas_course_id:20},
+    {...source,page:null,source_url:'https://canvas.umn.edu/courses/20/files/4'}]},
+    {origin:'https://canvas.umn.edu',courseId:10});
+  assert.equal(article.children.length,2);
+  const [summary,text,link]=article.children[0].children;
+  assert.equal(summary.textContent,'[1] Indexing.pptx · slide 12');
+  assert.equal(text.textContent,source.content);
+  assert.equal(link.href,source.source_url);
+  assert.equal(article.children[1].children.length,2);
+  assert.equal(article.children[1].children[0].textContent,'[3] Indexing.pptx');
+});
+
+test('partial course results keep running status and distinguish files from page downloads', async()=>{
+  const vm=await import('node:vm');
+  const panel=await readFile(new URL('../panel.js',import.meta.url),'utf8');
+  const lines=[];
+  const nodes={'sync-report':{replaceChildren(){lines.length=0;},append(node){lines.push(node.textContent);}},'sync-status':{},'sync-details':{}};
+  const sandbox=vm.createContext({$:id=>nodes[id],document:{createElement:()=>({})}});
+  vm.runInContext(panel.slice(panel.indexOf('function syncReport('),panel.indexOf('async function watchSync(')),sandbox);
+  const files={attempted:3,downloaded:0,indexed:0,reused:0,failed:3};
+  sandbox.syncReport({status:'running',progress:'Syncing course 2 of 7',result:{errors:[],skipped:[],audit:[
+    {course_id:1,discovered:11,downloaded:8,parsed:8,chunks:0,embeddings:0,files}]}});
+  assert.equal(nodes['sync-status'].textContent,'Syncing course 2 of 7');
+  assert.match(lines[0],/Files: 0\/3 downloaded, 0 indexed, 0 reused, 3 failed/);
+});

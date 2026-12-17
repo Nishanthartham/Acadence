@@ -43,22 +43,38 @@ Gemini via its OpenAI-compatible API is also supported:
 MODEL_PROVIDER=gemini
 GEMINI_API_KEY=your-key
 MODEL_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_MODEL=gemini-embedding-2
 EMBEDDING_DIMENSIONS=1536
+GEMINI_EMBEDDING_RPM=90
+GEMINI_QUERY_RESERVE=10
 GENERATION_MODEL=gemini-3.8-flash
 ```
 
 Restart with `docker compose up -d --build`. The model URL is operator-controlled. Questions and retrieved excerpts are sent to the configured provider. Each resource records its embedding model and dimension; queries exclude mismatched versions. Re-upload/re-sync documents after changing models or embedding spaces.
 
+### Gemini embedding quotas
+
+For a project with a 100 RPM limit, the defaults budget 90 embedding inputs in a rolling minute. Both sync workers share 80 of those slots and leave 10 for interactive questions. Acadence conservatively counts every input in a batch, including retries. This can make the first sync slower. The budget is in memory per RAG process. Reduce it when other clients or replicas use the same [Gemini project quota](https://ai.google.dev/gemini-api/docs/rate-limits). Token and daily limits can also trigger 429s.
+
+A 429 pauses embedding calls across the process. The service respects Retry-After and Gemini retry hints. Sync retries once after a short cooldown, defaulting to 60 seconds without a hint. A second rejection triggers at least five minutes of cooldown. During long cooldowns, documents are indexed locally and remain available through full-text retrieval. Questions use text search immediately when embedding slots are unavailable. A later sync can promote local vectors to Gemini. Generation has separate limits.
+
+### Temporary local semantic embeddings
+
+To use Nomic for selected offerings, run Ollama locally and pull `nomic-embed-text:latest`. Set `NOMIC_OFFERING_IDS` in the ignored `.env` file to a comma-separated list of internal Acadence offering IDs. Docker Desktop connects to `http://host.docker.internal:11434` by default. The host Python service uses loopback. Keep Ollama available while testing.
+
+Run `docker compose up -d --no-deps rag` after changing this setting. The override applies to document and query embeddings. Other offerings and the answer provider keep their original configuration. With Gemini generation enabled, the question and selected passages still go to Gemini. Local embedding requests use separate document and query prefixes and reject truncated inputs.
+
+Clear `NOMIC_OFFERING_IDS` and recreate the RAG service to restore the default embedding provider. A subsequent Canvas sync rebuilds incompatible vectors. Full-text search remains available across embedding models. Changing the setting alone does not rewrite stored documents.
+
 ## Canvas
 
-Canvas is the upstream source; the database is the source for the Acadence workspace and answers. **Sync materials** discovers active student enrollments, excluding concluded courses. It imports assignment descriptions, own submissions, grades, textual comments, syllabus/textbook references, modules, pages and accessible PDF/PPTX/TXT/Markdown/HTML/DOCX files. Textbook links are indexed without fetching arbitrary external sites. Audio/transcripts, legacy PPT conversion and OCR are not implemented.
+Canvas is the upstream source; the database is the source for the Acadence workspace and answers. **Sync materials** discovers active student enrollments, excluding concluded courses. It imports assignment descriptions, own submissions, grades, textual comments, syllabus/textbook references, modules, pages and accessible PDF/PPTX/TXT/Markdown/HTML/DOCX files. Textbook links are indexed without fetching arbitrary external sites. VTT and SRT captions are supported. Audio requires an optional local faster-whisper installation and model. Legacy PPT conversion and OCR are unavailable.
 
 Stable Canvas IDs and content hashes prevent duplicate course, enrollment, assignment and material records. Changed records are updated; unchanged content reuses embeddings. Unchanged file timestamps skip downloads. Complete category listings reconcile removals; partial failures retain previous snapshots and are shown in the report. Queries use owner-scoped cached evidence without resending a token. Permission changes take effect at the next successful sync. The UI shows the last complete course sync timestamp.
 
 The token is accepted only when starting a background sync, remains in worker memory, and is never persisted. Your Acadence account is bound to the Canvas account ID for that institution. Refreshing or closing the UI does not stop accepted sync work. Reopening resumes status polling during the browser session. A service restart marks interrupted jobs failed so they can be retried with a token.
 
-Downloads follow HTTPS only on the configured Canvas host or exact hosts in `CANVAS_DOWNLOAD_HOSTS` (comma-separated). Credentials are never forwarded to CDN/download URLs. OAuth onboarding/refresh is not implemented. See [sync contract](docs/canvas-sync-contract.md).
+Downloads follow HTTPS only on the configured Canvas host, the observed UMN tenant pattern `a4356-<digits>.cluster79.canvas-user-content.com` and its file storage hosts `inst-fs-iad-prod.inscloudgate.net` and `cdn.inst-fs-iad-prod.inscloudgate.net` for canvas.umn.edu, or exact hosts in `CANVAS_DOWNLOAD_HOSTS` (comma-separated). The initial same-origin Canvas file endpoint can receive credentials. Redirects and CDN URLs never receive the bearer token. OAuth onboarding/refresh is not implemented. See [sync contract](docs/canvas-sync-contract.md).
 
 ## Development and tests
 
@@ -99,3 +115,9 @@ MODEL_FIXTURE_URL=http://127.0.0.1:4010/model PYTHONPATH=rag-service \
 ## Chrome extension on UMN Canvas
 
 The [Acadence Chrome extension](chrome-extension/README.md) adds a floating chat panel on UMN Canvas. It detects the current Canvas course, remembers a per-account offering mapping, and uses the existing authenticated backend for Canvas synchronization and answers. Load `chrome-extension/` using **Load unpacked** at `chrome://extensions`. Configure `CANVAS_BASE_URL` for your actual Canvas origin and start the backend first. Run `python3 scripts/package-extension.py` to create a portable ZIP under `dist/`.
+
+
+## Retrieval diagnostics and evaluation
+
+See the [December audit](docs/rag-audit.md) and [question results](docs/rag-evaluation.json).
+`COURSE_TIME_ZONE` defaults to `America/Chicago`. For local development only, set `RAG_DIAGNOSTICS=1` to include the question, route, embedding status, candidate passages and timing in the authenticated response. Treat these responses as private. Do not log them. For optional audio processing, install `faster-whisper` in the RAG environment and set `WHISPER_MODEL_PATH` to a local model directory. The default image includes neither the optional package nor model weights.

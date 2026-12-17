@@ -21,7 +21,7 @@ Courses come from Canvas active student enrollments, excluding concluded courses
 
 Questions read your own database snapshot and do not need a Canvas token. Permission changes are reflected on the next successful sync, not on every query. Other users cannot access your personal materials, grades or feedback. Changing to a different Canvas user on the same Acadence account is rejected.
 
-PDF, PPTX, text, HTML and DOCX files are supported for Canvas sync. Legacy PPT, audio/video and OCR-only PDFs are reported as skipped or failed. Textbook titles/links are indexed from syllabus/pages/modules; external textbook bodies and audio transcripts are not downloaded. Uploaded personal documents still accept PDF/PPTX.
+PDF, PPTX, text, HTML and DOCX files are supported for Canvas sync. VTT and SRT captions are supported. Legacy PPT, unconfigured audio, video and OCR-only PDFs are reported as skipped or failed. Textbook titles/links are indexed from syllabus/pages/modules; external textbook bodies and audio transcripts are not downloaded. Uploaded personal documents still accept PDF/PPTX.
 
 ## Security and permissions
 

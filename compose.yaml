@@ -37,11 +37,17 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.openai.com/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      NOMIC_OFFERING_IDS: ${NOMIC_OFFERING_IDS:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      GEMINI_EMBEDDING_RPM: ${GEMINI_EMBEDDING_RPM:-90}
+      GEMINI_QUERY_RESERVE: ${GEMINI_QUERY_RESERVE:-10}
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
       GENERATION_MODEL: ${GENERATION_MODEL:-gpt-4.1-mini}
       CANVAS_BASE_URL: ${CANVAS_BASE_URL:-}
       CANVAS_DOWNLOAD_HOSTS: ${CANVAS_DOWNLOAD_HOSTS:-}
+      COURSE_TIME_ZONE: ${COURSE_TIME_ZONE:-America/Chicago}
+      RAG_DIAGNOSTICS: ${RAG_DIAGNOSTICS:-0}
       PYTHONUNBUFFERED: "1"
     volumes: ['./secrets/public.pem:/keys/public.pem:ro']
     depends_on:

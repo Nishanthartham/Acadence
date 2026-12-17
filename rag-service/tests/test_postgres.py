@@ -47,6 +47,17 @@ def test_persistence_replacement_isolation_and_delete(monkeypatch):
         query=client.post('/rag/1/query',json={'question':'Explain B tree insertion'})
         assert query.status_code==200,query.text
         assert query.json()['sources'][0]['resource_id']==resource
+        from app.store import ingest
+        deck=ingest(1,1,'upload:lecture.pptx','Lecture_08_Indexing.pptx','upload',
+                    [(1,'Balanced trees'),(2,'B+ tree indexing links adjacent leaves.')])
+        result=client.post('/rag/1/query',json={'question':'Explain B+ tree indexing'}).json()
+        assert len(result['sources'])==1
+        evidence=result['sources'][0]
+        assert evidence['resource_id']==deck['resource_id'] and evidence['location']=='slide'
+        assert evidence['page']==2 and evidence['chunk_index']==1 and evidence['chunk_id']
+        result=client.post('/rag/1/query',json={'question':'Explain Lecture 8'}).json()
+        assert [s['page'] for s in result['sources']]==[1,2]
+        assert client.delete('/rag/1/resources/'+deck['resource_id']).status_code==200
         assert client.post('/rag/2/query',json={'question':'insertion'}).status_code==403
         app.dependency_overrides[auth.identity]=lambda:2
         assert client.get('/rag/1/resources').json()==[]
